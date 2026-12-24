@@ -142,8 +142,10 @@ body.portrait #verdictA{top:auto;bottom:max(120px,18vh)} body.portrait #verdictB
 </style>
 <style>
 #tagTo{pointer-events:auto;cursor:pointer;touch-action:manipulation;user-select:none;-webkit-user-select:none}
-#pip{position:fixed;z-index:18;width:min(400px,68vw);aspect-ratio:16/9;border-radius:14px;overflow:hidden;background:#40628a;border:2px solid var(--gold);box-shadow:0 16px 50px rgba(0,0,0,.65);animation:pipin .25s ease-out}
+#pip{position:fixed;z-index:18;width:min(250px,46vw,calc(62vh*9/16));aspect-ratio:9/16;border-radius:14px;overflow:hidden;background:#40628a;border:2px solid var(--gold);box-shadow:0 16px 50px rgba(0,0,0,.65);animation:pipin .25s ease-out}
 @keyframes pipin{from{opacity:0;transform:scale(.8)}}
+#pip.big{width:min(94vw,calc(92vh*9/16));left:50%!important;top:50%!important;translate:-50% -50%}
+#pip.big video{cursor:pointer}
 #pip video{display:block;width:100%;height:100%;object-fit:cover;touch-action:none;cursor:move}
 #pip div{position:absolute;top:0;right:0;display:flex}
 #pip button{width:40px;height:40px;padding:6px;border:0;background:none;color:#fff}
@@ -154,7 +156,7 @@ body.portrait #verdictA{top:auto;bottom:max(120px,18vh)} body.portrait #verdictB
 #pip.paused #pipPlay{opacity:1;pointer-events:auto}#pip #pipPlay:focus-visible{opacity:1}
 </style>
 <div id="pip" role="region" aria-label="산타할아버지 영상 작은 창" hidden>
-  <video id="pipV" src="santa.mp4" playsinline preload="metadata"></video>
+  <video id="pipV" src="visit.mp4" playsinline preload="metadata"></video>
   <button id="pipPlay" aria-label="재생"><svg viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></svg></button>
   <div><button id="pipOut" hidden aria-label="브라우저 밖 작은 창으로" title="브라우저 밖 작은 창으로"><svg viewBox="0 0 24 24"><path d="M21 11V4H3v15h7M14 14h7v6h-7z"/></svg></button><button id="pipBig" aria-label="크게 보기" title="크게 보기"><svg viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"/></svg></button><button id="pipX" aria-label="닫기" title="닫기"><svg viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19"/></svg></button></div>
 </div>
@@ -3252,32 +3254,33 @@ let tapT = 0, tapX = 0, tapY = 0;
 function twice(e) { const n = performance.now(), hit = n - tapT < 450 && Math.hypot(e.clientX - tapX, e.clientY - tapY) < 34; tapT = hit ? 0 : n; tapX = e.clientX; tapY = e.clientY; return hit; }
 const pip = $('pip'), pipV = $('pipV');
 // 구간 전송(Range)을 지원하지 않는 서버에서도 아이폰이 재생할 수 있도록 영상을 통째로 받아 둔다
-fetch('santa.mp4').then(r => r.ok ? r.blob() : Promise.reject()).then(b => {
+for (const [v, file] of [[$('santaV'), 'santa.mp4'], [pipV, 'visit.mp4']]) fetch(file).then(r => r.ok ? r.blob() : Promise.reject()).then(b => {
   const u = URL.createObjectURL(new Blob([b], { type: 'video/mp4' }));
-  for (const v of [pipV, $('santaV')]) if (v.paused && !v.currentTime) v.src = u;
+  if (v.paused && !v.currentTime) v.src = u;
 }).catch(() => {});
-function openPip() { if (App.modal) return; santaTok++; pip.hidden = false; placePip(); Snd.musicDuck(15); playFrom(pipV, 0); }
+function openPip() { if (App.modal) return; santaTok++; pip.hidden = false; setBig(false); Snd.musicDuck(10); playFrom(pipV, 0); }
 function closePip() { if (pip.hidden) return; pip.hidden = true; pipV.pause(); if (document.pictureInPictureElement) document.exitPictureInPicture().catch(() => {}); }
 function placePip(x, y) {
   const r = { left: pip.offsetLeft, top: pip.offsetTop, width: pip.offsetWidth, height: pip.offsetHeight }, w = innerWidth, h = innerHeight; if (x == null) { x = pip.dataset.moved ? r.left : w - r.width - 14; y = pip.dataset.moved ? r.top : w < 700 ? 84 : h - r.height - 18; }
   pip.style.left = Math.max(8, Math.min(w - r.width - 8, x)) + 'px'; pip.style.top = Math.max(8, Math.min(h - r.height - 8, y)) + 'px';
 }
-window.addEventListener('resize', () => { if (!pip.hidden) placePip(); });
+window.addEventListener('resize', () => { if (!pip.hidden && !pip.classList.contains('big')) placePip(); });
 let pd = null;
 pipV.addEventListener('pointerdown', (e) => { const r = pip.getBoundingClientRect(); pd = { x: e.clientX, y: e.clientY, l: r.left, t: r.top, go: false }; try { pipV.setPointerCapture(e.pointerId); } catch (x) {} });
-pipV.addEventListener('pointermove', (e) => { if (!pd) return; const dx = e.clientX - pd.x, dy = e.clientY - pd.y; if (!pd.go && Math.hypot(dx, dy) < 7) return; pd.go = true; pip.dataset.moved = '1'; placePip(pd.l + dx, pd.t + dy); });
+pipV.addEventListener('pointermove', (e) => { if (!pd || pip.classList.contains('big')) return; const dx = e.clientX - pd.x, dy = e.clientY - pd.y; if (!pd.go && Math.hypot(dx, dy) < 7) return; pd.go = true; pip.dataset.moved = '1'; placePip(pd.l + dx, pd.t + dy); });
 pipV.addEventListener('pointerup', () => { if (pd && !pd.go) togglePip(); pd = null; });
 pipV.addEventListener('pointercancel', () => { pd = null; });
-function togglePip() { if (pipV.paused) { Snd.musicDuck(15); pipV.play().catch(() => {}); } else pipV.pause(); }
+function togglePip() { if (pipV.paused) { Snd.musicDuck(10); pipV.play().catch(() => {}); } else pipV.pause(); }
 const pipIcon = () => { pip.classList.toggle('paused', pipV.paused); $('pipPlay').setAttribute('aria-label', pipV.paused ? '재생' : '멈춤'); };
 ['play', 'pause', 'ended'].forEach(n => pipV.addEventListener(n, pipIcon));
 $('pipPlay').addEventListener('click', togglePip);
 $('pipX').addEventListener('click', closePip);
-$('pipBig').addEventListener('click', () => { const t = pipV.ended ? 0 : pipV.currentTime; openSanta(t); });
+function setBig(on) { pip.classList.toggle('big', on); $('pipBig').title = on ? '작게 보기' : '크게 보기'; $('pipBig').setAttribute('aria-label', $('pipBig').title); if (!on) placePip(); }
+$('pipBig').addEventListener('click', () => { setBig(!pip.classList.contains('big')); if (pipV.ended) playFrom(pipV, 0); });
 if (document.pictureInPictureEnabled) { $('pipOut').hidden = false; $('pipOut').addEventListener('click', () => { pipV.requestPictureInPicture().catch(() => toast('이 브라우저에서는 페이지 안에서만 볼 수 있어요.')); }); }
 $('tagTo').addEventListener('pointerdown', (e) => { if (twice(e)) { Snd.unlock(); openPip(); } });
 $('tagTo').addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); Snd.unlock(); openPip(); } });
-function santaSoon() { const t = ++santaTok; setTimeout(() => { if (t === santaTok && pip.hidden && !App.stage && !App.modal && document.body.classList.contains('banged')) openSanta(); }, 1900); }
+function santaSoon() { const t = ++santaTok; setTimeout(() => { if (t === santaTok && !App.stage && !App.modal && document.body.classList.contains('banged')) openSanta(); }, 1900); }
 
 async function boot() {
   buildWraps();
